@@ -28,14 +28,12 @@ jobs:
 
       - name: Add Capacitor iOS
         run: |
-          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/assets@3
           npx cap add ios
           npx cap sync ios
 
       - name: Generate app icons & splashes
-        run: |
-          npm install --no-save @capacitor/assets@3
-          npx capacitor-assets generate --ios
+        run: npx capacitor-assets generate --ios
 
       - name: Build unsigned App
         working-directory: ios/App

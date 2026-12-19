@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Conv, Msg } from "./types";
-import { DEFAULT_MODEL, FREE_MODEL } from "./models";
+import { DEFAULT_MODEL, FREE_MODEL, isKnownModel } from "./models";
 import { DEFAULT_PRESET, DEFAULT_PRESET_ID } from "./presets";
 
 export const uid = () =>
@@ -20,6 +20,7 @@ export function newConv(model = DEFAULT_MODEL): Conv {
     temperature: 1,
     topP: 1,
     maxTokens: 8192,
+    agentMode: false,
     messages: [],
     createdAt: now,
     updatedAt: now,
@@ -191,7 +192,7 @@ export const useStore = create<State>()(
     }),
     {
       name: STORE_KEY,
-      version: 2,
+      version: 3,
       migrate: (persisted, version) => {
         const state = (persisted ?? {}) as Partial<State>;
         const convs = (state.convs ?? []).map((c) => {
@@ -199,7 +200,9 @@ export const useStore = create<State>()(
           return {
             ...c,
             presetId: presetId || DEFAULT_PRESET_ID,
-            model: isFreeModel(c.model) ? c.model : FREE_MODEL,
+            agentMode: c.agentMode ?? false,
+            model:
+              isFreeModel(c.model) || isKnownModel(c.model) ? c.model : FREE_MODEL,
           };
         });
         return { ...state, convs } as State;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ArrowUp, Square, Sparkles } from "lucide-react";
+import { ArrowUp, Square, Sparkles, Wrench } from "lucide-react";
 import { ModelPicker } from "./ModelPicker";
 import { getPreset } from "@/lib/presets";
 
@@ -15,6 +15,8 @@ interface Props {
   onModel: (id: string) => void;
   presetId: string;
   onOpenPresets: () => void;
+  agentMode?: boolean;
+  onAgentMode?: (v: boolean) => void;
   disabled?: boolean;
 }
 
@@ -28,6 +30,8 @@ export function Composer({
   onModel,
   presetId,
   onOpenPresets,
+  agentMode = false,
+  onAgentMode,
   disabled,
 }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -62,6 +66,21 @@ export function Composer({
 
         <div className="flex items-center gap-1 px-2 pb-2 pt-1">
           <ModelPicker value={model} onChange={onModel} compact />
+
+          <button
+            onClick={() => onAgentMode?.(!agentMode)}
+            aria-pressed={agentMode}
+            className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11.5px] font-medium transition ${
+              agentMode
+                ? "bg-accent-soft text-accent"
+                : "text-dim hover:bg-side hover:text-ink"
+            }`}
+            title="Mode agent : recherche web et lecture de pages avant de répondre"
+          >
+            <Wrench size={12} />
+            <span>Agent</span>
+            {agentMode && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
+          </button>
 
           <button
             onClick={onOpenPresets}

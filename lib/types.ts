@@ -6,11 +6,26 @@ export interface Usage {
   cost: number;
 }
 
+export interface ToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
+export interface AgentStep {
+  id: string;
+  kind: "search" | "read" | "tool";
+  label: string;
+  detail?: string;
+  status: "running" | "done" | "error";
+}
+
 export interface Msg {
   id: string;
   role: Role;
   content: string;
   reasoning?: string;
+  steps?: AgentStep[];
   model?: string;
   usage?: Usage;
   error?: string;
@@ -26,6 +41,7 @@ export interface Conv {
   temperature: number;
   topP: number;
   maxTokens: number;
+  agentMode?: boolean;
   messages: Msg[];
   createdAt: number;
   updatedAt: number;

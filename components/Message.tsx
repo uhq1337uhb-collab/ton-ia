@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Copy,
   RefreshCw,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import type { Msg } from "@/lib/types";
@@ -54,10 +55,48 @@ export function MessageView({ msg, isLast, streaming, onRegenerate, onDelete }: 
     );
   }
 
-  const empty = !msg.content && !streaming && !msg.error;
+  const empty = !msg.content && !streaming && !msg.error && !(msg.steps?.length);
 
   return (
     <div className="group py-3">
+      {/* étapes du mode agent */}
+      {msg.steps && msg.steps.length > 0 && (
+        <div className="mb-2.5 overflow-hidden rounded-xl border border-line/80 bg-side/40">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-dim">
+            <Sparkles size={11} className="text-accent" />
+            Agent
+            {msg.steps.some((s) => s.status === "running") && (
+              <span className="ml-1 flex gap-0.5">
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={i}
+                    className="h-1 w-1 rounded-full bg-accent animate-pulseDot"
+                    style={{ animationDelay: `${i * 0.15}s` }}
+                  />
+                ))}
+              </span>
+            )}
+          </div>
+          <div className="border-t border-line/70 px-3 py-2">
+            {msg.steps.map((s) => (
+              <div key={s.id} className="flex items-start gap-2 py-1 text-[12px] leading-snug">
+                <span className="mt-0.5 shrink-0">
+                  {s.status === "running" ? (
+                    <span className="block h-2.5 w-2.5 animate-spin rounded-full border-[1.5px] border-line border-t-accent" />
+                  ) : s.status === "done" ? (
+                    <Check size={12} className="text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <AlertCircle size={12} className="text-red-500" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 break-words text-ink/90">{s.label}</span>
+                {s.detail && <span className="shrink-0 font-mono text-[10px] text-dim">{s.detail}</span>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* raisonnement */}
       {msg.reasoning && (
         <div className="mb-2.5 overflow-hidden rounded-xl border border-line/80 bg-side/50">

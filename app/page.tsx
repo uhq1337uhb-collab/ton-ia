@@ -8,9 +8,12 @@ import { MessageView } from "@/components/Message";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { KeyGate } from "@/components/KeyGate";
 import { useActive, useStore, uid } from "@/lib/store";
-import { streamChat } from "@/lib/openrouter";
+import { streamTurn, type WireMsg } from "@/lib/openrouter";
+import { AGENT_PROMPT_ADDON, AGENT_TOOLS, runTool } from "@/lib/tools";
 import { DEFAULT_MODEL, FREE_MODEL } from "@/lib/models";
-import type { Msg } from "@/lib/types";
+import type { AgentStep, Msg, Usage } from "@/lib/types";
+
+const MAX_ROUNDS = 5;
 
 export default function Page() {
   const conv = useActive();
@@ -55,45 +58,161 @@ export default function Page() {
 
       const assistantId = uid();
       const snapshot = { ...c, messages: history };
+      const agent = Boolean(c.agentMode);
 
       addMsg(convId, {
         id: assistantId,
         role: "assistant",
         content: "",
         model: c.model,
+        steps: agent ? [] : undefined,
         createdAt: Date.now(),
       });
       setStreamingId(assistantId);
 
       const ac = new AbortController();
       abortRef.current = ac;
+
+      // Regroupe les deltas par frame : moins de rendus, texte plus fluide.
+      let pendingContent = "";
+      let pendingReasoning = "";
+      let raf = 0;
+      const flush = () => {
+        raf = 0;
+        if (pendingContent) {
+          appendToMsg(convId, assistantId, "content", pendingContent);
+          pendingContent = "";
+        }
+        if (pendingReasoning) {
+          appendToMsg(convId, assistantId, "reasoning", pendingReasoning);
+          pendingReasoning = "";
+        }
+      };
+      const schedule = () => {
+        if (raf) return;
+        raf =
+          typeof requestAnimationFrame === "function"
+            ? requestAnimationFrame(flush)
+            : (setTimeout(flush, 32) as unknown as number);
+      };
+
       let acc = "";
+      let steps: AgentStep[] = [];
+      let usage: Usage = { prompt: 0, completion: 0, cost: 0 };
+      let modelUsed = c.model;
 
-      await streamChat(
-        snapshot,
-        useStore.getState().apiKey,
-        {
-          onDelta: (chunk) => {
-            acc += chunk;
-            appendToMsg(convId, assistantId, "content", chunk);
-          },
-          onReasoning: (chunk) => appendToMsg(convId, assistantId, "reasoning", chunk),
-          onUsage: (u) => patchMsg(convId, assistantId, { usage: u }),
-          onError: (m) => patchMsg(convId, assistantId, { error: m }),
-          onModel: (id) => patchMsg(convId, assistantId, { model: id }),
-          onDone: () => {
-            setStreamingId(null);
-            abortRef.current = null;
-            if (!acc.trim()) {
-              patchMsg(convId, assistantId, {
-                error: "Réponse vide. Réessaie ou change de modèle.",
-              });
-            }
-          },
-        },
-        ac.signal,
-      );
+      const setSteps = () => patchMsg(convId, assistantId, { steps: [...steps] });
 
+      try {
+        if (agent) {
+          const sys = snapshot.systemPrompt
+            ? `${snapshot.systemPrompt}\n${AGENT_PROMPT_ADDON}`
+            : AGENT_PROMPT_ADDON;
+          snapshot.systemPrompt = sys;
+        }
+
+        const wire: WireMsg[] = [];
+        for (let round = 0; round < MAX_ROUNDS; round++) {
+          if (ac.signal.aborted) break;
+          const useTools = agent && round < MAX_ROUNDS - 1;
+          let extraReasoning = "";
+
+          const turn = await streamTurn(
+            snapshot,
+            useStore.getState().apiKey,
+            {
+              onDelta: (chunk) => {
+                acc += chunk;
+                pendingContent += chunk;
+                schedule();
+              },
+              onReasoning: (chunk) => {
+                extraReasoning += chunk;
+                pendingReasoning += chunk;
+                schedule();
+              },
+              onUsage: (u) => {
+                usage = {
+                  prompt: usage.prompt + u.prompt,
+                  completion: usage.completion + u.completion,
+                  cost: usage.cost + u.cost,
+                };
+                patchMsg(convId, assistantId, { usage });
+              },
+              onError: (m) => {
+                if (m) patchMsg(convId, assistantId, { error: m });
+              },
+              onModel: (id) => {
+                modelUsed = id;
+                patchMsg(convId, assistantId, { model: id });
+              },
+            },
+            ac.signal,
+            useTools ? { tools: AGENT_TOOLS, extra: wire } : { extra: wire },
+          );
+          flush();
+          if (turn.model) {
+            modelUsed = turn.model;
+            patchMsg(convId, assistantId, { model: turn.model });
+          }
+          if (ac.signal.aborted) break;
+          if (turn.error) break;
+
+          if (!agent || !turn.toolCalls.length) break;
+
+          // Mode agent : exécute les outils puis relance le modèle.
+          const calls = turn.toolCalls.slice(0, 4);
+          wire.push({
+            role: "assistant",
+            content: turn.content || null,
+            tool_calls: calls.map((t) => ({
+              id: t.id,
+              type: "function" as const,
+              function: { name: t.name, arguments: t.arguments },
+            })),
+          });
+
+          for (const call of calls) {
+            if (ac.signal.aborted) break;
+            const stepId = uid();
+            const step: AgentStep = {
+              id: stepId,
+              kind: "tool",
+              label: `${call.name}…`,
+              status: "running",
+            };
+            steps = [...steps, step];
+            setSteps();
+            const outcome = await runTool(call.name, call.arguments, ac.signal);
+            steps = steps.map((s) =>
+              s.id === stepId
+                ? { ...s, label: outcome.label, detail: outcome.detail, status: outcome.ok ? "done" : "error" }
+                : s,
+            );
+            setSteps();
+            wire.push({
+              role: "tool",
+              tool_call_id: call.id,
+              content: outcome.content,
+            });
+          }
+        }
+      } catch {
+        if (!ac.signal.aborted) {
+          patchMsg(convId, assistantId, { error: "Flux interrompu." });
+        }
+      } finally {
+        flush();
+      }
+
+      const state = useStore.getState().convs.find((x) => x.id === convId);
+      const saved = state?.messages.find((m) => m.id === assistantId);
+      if (saved && !ac.signal.aborted && !saved.error && !acc.trim()) {
+        patchMsg(convId, assistantId, {
+          error: "Réponse vide. Réessaie ou change de modèle.",
+        });
+      }
+      if (modelUsed) patchMsg(convId, assistantId, { model: modelUsed });
       setStreamingId(null);
       abortRef.current = null;
     },
@@ -254,6 +373,10 @@ export default function Page() {
             }}
             presetId={conv?.presetId ?? "ollie"}
             onOpenPresets={() => setSettingsOpen(true)}
+            agentMode={conv?.agentMode ?? false}
+            onAgentMode={(v) => {
+              if (conv) patchConv(conv.id, { agentMode: v });
+            }}
           />
           {totals.prompt > 0 && (
             <div className="pb-2 text-center font-mono text-[10px] text-dim/70">

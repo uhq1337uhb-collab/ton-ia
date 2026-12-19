@@ -8,23 +8,30 @@ const M = (
   note?: string,
 ): ModelInfo => ({ id, name, ctx, prompt: 0, completion: 0, group, note });
 
-export const GROUPS = ["Gratuit", "Code", "Vision"] as const;
+export const GROUPS = ["Gratuit", "Premium", "Code", "Vision"] as const;
 
 /** Modèles à 0 $/M sur OpenRouter. Le routeur gratuit sert de repli. */
 export const CURATED: ModelInfo[] = [
-  M("openrouter/free", "Routeur gratuit", 200_000, "Gratuit", "auto · repli"),
-  M("z-ai/glm-5.3:free", "GLM 5.3", 1_048_576, "Gratuit"),
+  M("openrouter/free", "Routeur gratuit", 200_000, "Gratuit", "auto · rapide · repli"),
+  M("z-ai/glm-5.3:free", "GLM 5.3", 1_048_576, "Gratuit", "rapide"),
   M("nvidia/nemotron-3-ultra-550b-a55b:free", "Nemotron 3 Ultra", 1_000_000, "Gratuit"),
-  M("nvidia/nemotron-3.5-lightning:free", "Nemotron 3.5 Lightning", 1_000_000, "Gratuit"),
+  M("nvidia/nemotron-3.5-lightning:free", "Nemotron 3.5 Lightning", 1_000_000, "Gratuit", "ultra rapide"),
   M("google/gemma-4-31b-it:free", "Gemma 4 31B", 262_144, "Gratuit"),
   M("google/gemma-4-26b-a4b-it:free", "Gemma 4 26B A4B", 262_144, "Gratuit"),
   M("recursive/flint-v1.1:free", "Flint 1.1", 262_144, "Gratuit"),
   M("qwen/qwen3-coder-next:free", "Qwen3 Coder Next", 262_144, "Code"),
   M("nvidia/nemotron-3.5-super-vl:free", "Nemotron 3.5 Super VL", 1_000_000, "Vision"),
+  M("anthropic/claude-fable-5.2", "Claude Fable 5.2", 1_000_000, "Premium", "crédits requis · repli gratuit"),
 ];
 
 export const FREE_MODEL = "openrouter/free";
 export const DEFAULT_MODEL = FREE_MODEL;
+export const PREMIUM_MODEL = "anthropic/claude-fable-5.2";
+
+/** Vrai si le modèle est dans la sélection (gratuit ou premium assumé). */
+export function isKnownModel(id: string): boolean {
+  return CURATED.some((m) => m.id === id);
+}
 
 export function findModel(id: string): ModelInfo | undefined {
   return CURATED.find((m) => m.id === id);

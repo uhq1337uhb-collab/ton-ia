@@ -74,7 +74,7 @@ export function ModelPicker({ value, onChange, compact }: Props) {
         className="flex max-w-[280px] items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-ink transition hover:bg-side"
       >
         <span className="truncate">{current?.name ?? value}</span>
-        {current && current.prompt === 0 && (
+        {current && current.group === "Gratuit" && (
           <span className="rounded bg-emerald-500/15 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
             free
           </span>
@@ -129,11 +129,15 @@ export function ModelPicker({ value, onChange, compact }: Props) {
                           <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-dim">
                             <span>{fmtCtx(m.ctx)} ctx</span>
                             <span>·</span>
-                            <span className={m.prompt === 0 ? "text-emerald-600 dark:text-emerald-400" : ""}>
-                              {fmtPrice(m.prompt)}/M in
-                            </span>
-                            <span>·</span>
-                            <span>{fmtPrice(m.completion)}/M out</span>
+                            {m.group === "Premium" ? (
+                              <span className="text-amber-600 dark:text-amber-400">
+                                crédits OpenRouter · repli gratuit auto
+                              </span>
+                            ) : m.group === "Gratuit" ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">gratuit</span>
+                            ) : (
+                              <span>{fmtPrice(m.prompt)}/M</span>
+                            )}
                           </div>
                         </div>
                       </button>

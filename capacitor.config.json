@@ -1,0 +1,16 @@
+{
+  "appId": "com.tonia.app",
+  "appName": "Ton Ia",
+  "webDir": "out",
+  "server": {
+    "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#faf9f5"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#faf9f5"
+  }
+}

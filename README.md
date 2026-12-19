@@ -62,6 +62,6 @@ app/            pages, layout, styles
 components/     Sidebar, Message, Composer, Markdown, KeyGate, ModelPicker, SettingsPanel
 lib/            store Zustand, client OpenRouter, catalogue modèles gratuits, presets, prompt olliE
 public/fonts/   polices woff2 auto-hébergées
-android/        manifeste Android de référence (l'APK est généré par Capacitor en CI)
+android-reference/  manifeste Android de référence (l'APK est généré par Capacitor en CI)
 .github/        workflows APK + IPA
 ```

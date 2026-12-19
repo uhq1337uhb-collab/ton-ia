@@ -39,6 +39,11 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Generate app icons & splashes
+        run: |
+          npm install --no-save @capacitor/assets@3
+          npx capacitor-assets generate --android
+
       - name: Build APK
         working-directory: android
         run: |
